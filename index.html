@@ -1,1 +1,96 @@
-<placeholder>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Энтропия за 3 касания — прототип</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0d1117; color: #c9d1d9; font-family: 'Segoe UI', system-ui, sans-serif;
+    display: flex; justify-content: center; align-items: center; min-height: 100vh;
+  }
+  .container {
+    background: #161b22; border-radius: 16px; padding: 30px;
+    max-width: 680px; width: 100%; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  h1 { font-size: 22px; font-weight: 300; margin-bottom: 4px; }
+  .subtitle { color: #8b949e; font-size: 14px; margin-bottom: 20px; }
+  canvas {
+    display: block; width: 100%; aspect-ratio: 1/1;
+    background: #0d1117; border-radius: 12px; margin-bottom: 20px;
+    image-rendering: pixelated;
+  }
+  .controls { display: flex; flex-direction: column; gap: 16px; }
+  .slider-group { display: flex; flex-direction: column; gap: 4px; }
+  .slider-group label {
+    display: flex; justify-content: space-between; font-size: 13px; color: #8b949e;
+  }
+  input[type=range] {
+    width: 100%; height: 6px; -webkit-appearance: none; appearance: none;
+    background: #21262d; border-radius: 3px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: #58a6ff; cursor: pointer; border: 2px solid #0d1117;
+  }
+  .stats {
+    display: flex; justify-content: space-between; font-size: 14px;
+    padding: 12px 0; border-top: 1px solid #21262d; margin-top: 8px;
+  }
+  .entropy-value { color: #58a6ff; font-weight: 600; font-size: 18px; }
+  .btn-row { display: flex; gap: 8px; }
+  button {
+    flex: 1; padding: 10px; border: 1px solid #30363d; border-radius: 8px;
+    background: #21262d; color: #c9d1d9; font-size: 14px; cursor: pointer;
+    transition: background 0.2s;
+  }
+  button:hover { background: #30363d; }
+  button.active { background: #1f6feb; border-color: #58a6ff; }
+  .reset-btn { background: #21262d; }
+  .reset-btn:hover { background: #da3633; border-color: #f85149; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Энтропия за 3 касания</h1>
+  <div class="subtitle">Перемещай ползунки — наблюдай, как порядок переходит в хаос</div>
+  <canvas id="canvas" width="600" height="600"></canvas>
+  <div class="controls">
+    <div class="slider-group">
+      <label><span>🌡 Температура</span><span id="tempLabel">50%</span></label>
+      <input type="range" id="temperature" min="0" max="100" value="30">
+    </div>
+    <div class="slider-group">
+      <label><span>⏱ Время</span><span id="timeLabel">0.0 с</span></label>
+      <input type="range" id="timeSlider" min="0" max="100" value="0">
+    </div>
+    <div class="btn-row">
+      <button id="playBtn" class="active">▶ Пауза</button>
+      <button id="resetBtn" class="reset-btn">⟳ Сброс</button>
+    </div>
+  </div>
+  <div class="stats">
+    <span>Беспорядок (S)</span>
+    <span class="entropy-value" id="entropyDisplay">0.00</span>
+  </div>
+</div>
+<script>
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),W=600,H=600,GRID=20,CELL=W/GRID;
+const tempSlider=document.getElementById('temperature'),tempLabel=document.getElementById('tempLabel'),timeSlider=document.getElementById('timeSlider'),timeLabel=document.getElementById('timeLabel'),playBtn=document.getElementById('playBtn'),resetBtn=document.getElementById('resetBtn'),entropyDisplay=document.getElementById('entropyDisplay');
+let grid=[],gridHistory=[],currentStep=0,playing=true,animFrame=null,lastTime=0,elapsed=0;
+function getColor(v){const t=v/(GRID-1);return[Math.round(Math.min(1,t*2)*220+35),Math.round(Math.min(1,2-Math.abs(t-0.5)*4)*200+55),Math.round(Math.max(0,1-t*2)*220+35)]}
+function initGrid(){grid=[];for(let y=0;y<GRID;y++){grid[y]=[];for(let x=0;x<GRID;x++)grid[y][x]=Math.round((y+x)/2)}currentStep=0;elapsed=0;timeSlider.value=0;timeLabel.textContent='0.0 с';gridHistory=[grid.map(r=>[...r])]}
+function drawGrid(){ctx.clearRect(0,0,W,H);for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const[r,g,b]=getColor(grid[y][x]);ctx.fillStyle=`rgb(${r},${g},${b})`;ctx.fillRect(x*CELL+1,y*CELL+1,CELL-2,CELL-2)}}
+function computeEntropy(){const c=new Array(GRID).fill(0),t=GRID*GRID;for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++)c[grid[y][x]]++;let e=0;for(let v of c)if(v>0){const p=v/t;e-=p*Math.log2(p)}return e/Math.log2(GRID)}
+function stepGrid(temp){const g=grid.map(r=>[...r]),p=Math.min(1,temp/100*0.8+0.02),dirs=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++)if(Math.random()<p){const[dy,dx]=dirs[Math.floor(Math.random()*8)],ny=(y+dy+GRID)%GRID,nx=(x+dx+GRID)%GRID,tmp=g[y][x];g[y][x]=g[ny][nx];g[ny][nx]=tmp}return g}
+function advanceToStep(n){if(n<=currentStep)return;const t=parseInt(tempSlider.value);while(currentStep<n){grid=stepGrid(t);currentStep++;gridHistory.push(grid.map(r=>[...r]));if(gridHistory.length>200)gridHistory.shift()}}
+function animate(ts){if(!playing){animFrame=requestAnimationFrame(animate);return}if(!lastTime)lastTime=ts;const dt=(ts-lastTime)/1000;lastTime=ts;if(dt>0.1){lastTime=ts;animFrame=requestAnimationFrame(animate);return}const temp=parseInt(tempSlider.value),spf=Math.max(1,Math.round(temp/10)+1);for(let i=0;i<spf;i++){grid=stepGrid(temp);currentStep++}elapsed+=dt;const dt2=Math.min(20,currentStep/5);timeSlider.value=Math.min(100,Math.round(dt2/20*100));timeLabel.textContent=dt2.toFixed(1)+' с';drawGrid();entropyDisplay.textContent=computeEntropy().toFixed(2);animFrame=requestAnimationFrame(animate)}
+tempSlider.addEventListener('input',()=>{tempLabel.textContent=tempSlider.value+'%'});
+timeSlider.addEventListener('input',()=>{const s=timeSlider.value/100*20;timeLabel.textContent=s.toFixed(1)+' с';const n=Math.round(s*5);if(n<currentStep){initGrid();advanceToStep(n);drawGrid();entropyDisplay.textContent=computeEntropy().toFixed(2)}else{advanceToStep(n);drawGrid();entropyDisplay.textContent=computeEntropy().toFixed(2)}});
+playBtn.addEventListener('click',()=>{playing=!playing;playBtn.textContent=playing?'▶ Пауза':'▶ Играть';playBtn.classList.toggle('active',playing);if(playing)lastTime=0});
+resetBtn.addEventListener('click',()=>{initGrid();drawGrid();entropyDisplay.textContent='0.00';if(playing)lastTime=0});
+initGrid();drawGrid();entropyDisplay.textContent='0.00';animFrame=requestAnimationFrame(animate);
+</script>
+</body>
+</html>
