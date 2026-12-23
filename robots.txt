@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://GenesisAIAI.github.io/genesis-lab/sitemap.xml
